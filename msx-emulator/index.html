@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSX 1.0 Emulator — Educacional em JavaScript</title>
+  <link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     CABEÇALHO
+═══════════════════════════════════════════════════════════ -->
+<header>
+  <div>
+    <div class="logo">MSX 1.0</div>
+  </div>
+  <div class="subtitle">
+    Emulador Educacional em JavaScript<br>
+    Z80 · TMS9918 VDP · AY-3-8910 PSG
+  </div>
+  <div class="badge">VERSÃO DIDÁTICA v1.0</div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════
+     LAYOUT PRINCIPAL
+═══════════════════════════════════════════════════════════ -->
+<div class="main-layout">
+
+  <!-- ── COLUNA ESQUERDA: Tela + controles ── -->
+  <div class="screen-wrapper">
+
+    <div class="panel">
+      <div class="panel-title">
+        <span class="dot"></span>
+        Tela MSX — TMS9918 VDP (256×192 pixels)
+        <div class="status-bar">
+          FPS: <span id="fps-counter">0</span> &nbsp;|&nbsp;
+          PC: <span id="pc-status">0000</span> &nbsp;|&nbsp;
+          Estado: <span id="emu-state">PARADO</span>
+        </div>
+      </div>
+      <div class="screen-container">
+        <!-- 
+          CANVAS: Aqui é onde o VDP "desenha" os pixels.
+          Tamanho real do MSX: 256 x 192 pixels.
+          Usamos CSS para escalar mantendo proporção.
+        -->
+        <canvas id="screen" width="256" height="192"
+                style="background:#1a0a2e;"></canvas>
+      </div>
+    </div>
+
+    <!-- Toolbar de controle -->
+    <div class="toolbar">
+      <button class="btn active" id="btn-run"    onclick="toggleRun()">▶ Executar</button>
+      <button class="btn"        id="btn-step"   onclick="stepCPU()">⏭ Step</button>
+      <button class="btn"        id="btn-reset"  onclick="resetEmu()">↺ Reset</button>
+      <button class="btn"        onclick="loadDemo('hello')">Demo: Hello</button>
+      <button class="btn"        onclick="loadDemo('graphics')">Demo: Gráficos</button>
+      <button class="btn"        onclick="loadDemo('sprites')">Demo: Sprites</button>
+      <label class="btn" for="rom-input">📁 Carregar BIOS</label>
+      <input type="file" id="rom-input" accept=".rom,.bin" onchange="loadROM(event)">
+      <label class="btn cart" id="btn-cart-label" for="cart-input">🎮 Inserir Cartucho</label>
+      <input type="file" id="cart-input" accept=".rom,.bin,.mx1,.mx2" onchange="loadCartridgeROM(event)">
+      <button class="btn danger" id="btn-eject" onclick="ejectCartridge()" style="display:none">⏏ Ejetar</button>
+      <div class="cart-status" id="cart-status">
+        <span class="cart-dot"></span>
+        <span id="cart-name">—</span>
+      </div>
+    </div>
+
+    <!-- Teclado virtual MSX -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Teclado MSX Padrão</div>
+      <div class="keyboard-section" id="virtual-keyboard"></div>
+    </div>
+
+  </div><!-- /screen-wrapper -->
+
+
+    <!-- ── Controle de Velocidade ───────────────────────────── -->
+    <div class="panel">
+      <div class="speed-row">
+        <label>⚡ VELOCIDADE:</label>
+        <input type="range" id="spd-slider" min="10" max="400" value="100"
+               oninput="setSpeed(this.value)">
+        <span class="spd-val" id="spd-label">100%</span>
+        <button class="btn" onclick="setSpeed(50)">½×</button>
+        <button class="btn" onclick="setSpeed(75)">¾×</button>
+        <button class="btn active" id="spd-1x" onclick="setSpeed(100)">1×</button>
+        <button class="btn" onclick="setSpeed(150)">1.5×</button>
+        <button class="btn" onclick="setSpeed(200)">2×</button>
+        <button class="btn" onclick="setSpeed(300)">3×</button>
+      </div>
+    </div>
+
+  <!-- ── COLUNA DIREITA: Depurador ── -->
+  <div class="right-col">
+
+    <!-- Registradores Z80 -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Registradores CPU Z80</div>
+      <div class="reg-grid" id="reg-grid"></div>
+    </div>
+
+    <!-- Disassembly / log de execução -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Últimas Instruções Executadas</div>
+      <div id="disassembly">
+        <span class="instr-past">— aguardando execução —</span>
+      </div>
+    </div>
+
+    <!-- Visualizador de memória -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Visualizador de Memória (hex dump)</div>
+      <div id="memory-view"></div>
+    </div>
+
+    <!-- Info VDP -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Status VDP / PSG</div>
+      <div class="vdp-section">
+        <div class="vdp-info" id="vdp-info"></div>
+      </div>
+    </div>
+
+    <!-- Console de log -->
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Console do Sistema</div>
+      <div id="console-log"></div>
+    </div>
+
+  </div><!-- /right-col -->
+
+  <!-- ═══════════════════════════════════════════════════════
+       SEÇÃO PEDAGÓGICA — documentação em abas
+  ════════════════════════════════════════════════════════ -->
+  <div class="docs-section panel">
+    <div class="panel-title"><span class="dot"></span>Documentação Didática — Como o Emulador Funciona</div>
+
+    <div class="docs-tabs">
+      <div class="docs-tab active" onclick="showTab('tab-intro')">Introdução</div>
+      <div class="docs-tab" onclick="showTab('tab-z80')">CPU Z80</div>
+      <div class="docs-tab" onclick="showTab('tab-mem')">Memória</div>
+      <div class="docs-tab" onclick="showTab('tab-vdp')">VDP / Vídeo</div>
+      <div class="docs-tab" onclick="showTab('tab-psg')">PSG / Áudio</div>
+      <div class="docs-tab" onclick="showTab('tab-io')">I/O</div>
+      <div class="docs-tab" onclick="showTab('tab-bios')">BIOS / ROM</div>
+      <div class="docs-tab" onclick="showTab('tab-code')">Código Fonte</div>
+    </div>
+
+    <!-- ── Aba: Introdução ── -->
+    <div class="docs-content active" id="tab-intro">
+      <h2>O que é um Emulador?</h2>
+      <p>Um <strong>emulador</strong> é um programa que imita (emula) o comportamento de um hardware específico
+      usando software. Em vez de ter o chip físico, escrevemos código que reproduz exatamente o que aquele
+      chip faz: lê instruções da memória, executa cálculos, desenha pixels na tela.</p>
+
+      <div class="note">
+        💡 <strong>Analogia didática:</strong> Pense em um emulador como um ator de teatro que estuda tanto
+        a vida de uma pessoa que consegue reproduzir cada gesto, fala e ação dela com perfeição.
+      </div>
+
+      <h3>O computador MSX 1.0 (1983)</h3>
+      <p>O <strong>MSX</strong> foi um padrão de microcomputador criado pela Microsoft e ASCII Corporation
+      em 1983. No Brasil, foi fabricado pela <strong>Gradiente (Expert)</strong> e pelo <strong>Sharp (Hotbit)</strong>.
+      Tinha:</p>
+
+      <table>
+        <tr><th>Componente</th><th>Chip</th><th>Função</th></tr>
+        <tr><td>CPU</td><td>Zilog Z80 @ 3,58 MHz</td><td>Processamento central</td></tr>
+        <tr><td>VDP</td><td>TMS9918 (Texas Instruments)</td><td>Gera o vídeo na tela</td></tr>
+        <tr><td>PSG</td><td>AY-3-8910 (General Instrument)</td><td>Gera sons musicais</td></tr>
+        <tr><td>RAM</td><td>64KB DRAM</td><td>Memória de trabalho</td></tr>
+        <tr><td>ROM</td><td>32KB EPROM</td><td>BIOS + MSX-BASIC</td></tr>
+      </table>
+
+      <h3>Como este emulador está organizado?</h3>
+      <p>O emulador está dividido em <strong>classes JavaScript</strong>, cada uma emulando um componente do hardware:</p>
+      <pre>
+Emulator           ← Coordena tudo (loop principal)
+  ├── Memory        ← 64KB de RAM + slots de ROM
+  ├── Z80CPU        ← Processa instruções (fetch→decode→execute)
+  ├── VDP           ← Gera pixels na tela (Canvas)
+  ├── PSG           ← Gera áudio (Web Audio API)
+  └── IOMapper      ← Gerencia portas de entrada/saída</pre>
+
+      <h3>O Loop de Emulação</h3>
+      <p>O coração do emulador é um <strong>loop que repete ~60x por segundo</strong>. A cada frame:</p>
+      <pre>
+para cada linha da tela (0..191):
+    executar ~228 ciclos de CPU
+    se linha == 191:
+        disparar interrupção VBLANK
+        renderizar frame no Canvas
+      </pre>
+
+      <div class="note">
+        📚 <strong>Para os alunos:</strong> O MSX rodava a 3,58 MHz e exibia 60 frames/segundo.
+        Isso significa ~59.667 ciclos por frame ÷ 262 linhas = ~228 ciclos por linha. É exatamente
+        isso que nosso loop de emulação reproduce!
+      </div>
+    </div>
+
+    <!-- ── Aba: CPU Z80 ── -->
+    <div class="docs-content" id="tab-z80">
+      <h2>A CPU Zilog Z80</h2>
+      <p>O <strong>Z80</strong> é um processador de 8 bits muito famoso dos anos 70/80. Foi criado por
+      Federico Faggin (co-inventor do Intel 4004) em 1976 e usado em centenas de computadores e videogames.</p>
+
+      <h3>Registradores</h3>
+      <p>Os registradores são "variáveis internas" da CPU — memória ultra-rápida dentro do chip:</p>
+      <table>
+        <tr><th>Registrador</th><th>Tamanho</th><th>Uso</th></tr>
+        <tr><td>A (Acumulador)</td><td>8 bits</td><td>Operações aritméticas e lógicas</td></tr>
+        <tr><td>F (Flags)</td><td>8 bits</td><td>Resultado das operações (Zero, Carry, etc.)</td></tr>
+        <tr><td>B, C, D, E, H, L</td><td>8 bits cada</td><td>Registradores de uso geral</td></tr>
+        <tr><td>BC, DE, HL</td><td>16 bits</td><td>Pares para endereçamento de memória</td></tr>
+        <tr><td>PC (Program Counter)</td><td>16 bits</td><td>Aponta para a próxima instrução</td></tr>
+        <tr><td>SP (Stack Pointer)</td><td>16 bits</td><td>Aponta para o topo da pilha</td></tr>
+        <tr><td>IX, IY</td><td>16 bits</td><td>Registradores de índice</td></tr>
+      </table>
+
+      <h3>Como o Z80 executa instruções?</h3>
+      <p>O ciclo básico é: <strong>Fetch → Decode → Execute</strong></p>
+      <pre>
+// Passo 1: FETCH — busca o byte na memória onde PC aponta
+let opcode = memory.read(cpu.PC);
+cpu.PC++;  // avança para próxima instrução
+
+// Passo 2: DECODE — identifica o que fazer com aquele byte
+// Passo 3: EXECUTE — realiza a operação
+
+// Exemplo: opcode 0x3E = "LD A, n" (carrega valor imediato em A)
+case 0x3E:
+    cpu.A = memory.read(cpu.PC++);  // lê o valor logo após
+    cpu.cycles += 7;                // custa 7 ciclos de clock
+    break;</pre>
+
+      <h3>Flags do Z80</h3>
+      <p>As flags ficam no registrador F e indicam o resultado da última operação:</p>
+      <table>
+        <tr><th>Flag</th><th>Bit</th><th>Significado</th></tr>
+        <tr><td>S (Sign)</td><td>7</td><td>1 se resultado negativo</td></tr>
+        <tr><td>Z (Zero)</td><td>6</td><td>1 se resultado foi zero</td></tr>
+        <tr><td>H (Half Carry)</td><td>4</td><td>Carry do nibble inferior</td></tr>
+        <tr><td>P/V (Parity/Overflow)</td><td>2</td><td>Paridade ou overflow</td></tr>
+        <tr><td>N (Subtract)</td><td>1</td><td>1 se última operação foi subtração</td></tr>
+        <tr><td>C (Carry)</td><td>0</td><td>1 se resultado excedeu 8 bits</td></tr>
+      </table>
+
+      <h3>Interrupções</h3>
+      <p>Uma <strong>interrupção</strong> faz a CPU parar o que está fazendo e executar uma rotina especial.
+      No MSX, o VDP gera uma interrupção a cada 60x/segundo (VBLANK) para que o BIOS atualize a tela.</p>
+      <pre>
+// Verificação de interrupção (feita após cada instrução):
+if (cpu.IFF1 && vdp.interruptPending) {
+    vdp.interruptPending = false;
+    cpu.IFF1 = cpu.IFF2 = false;
+    // Salva PC na pilha e salta para 0x0038 (modo 1)
+    memory.write(--cpu.SP, cpu.PC >> 8);
+    memory.write(--cpu.SP, cpu.PC & 0xFF);
+    cpu.PC = 0x0038;
+    cpu.cycles += 13;
+}</pre>
+    </div>
+
+    <!-- ── Aba: Memória ── -->
+    <div class="docs-content" id="tab-mem">
+      <h2>Sistema de Memória do MSX</h2>
+      <p>O Z80 pode endereçar <strong>64KB</strong> de memória (endereços 0x0000 a 0xFFFF).
+      O MSX divide esse espaço em <strong>4 páginas de 16KB</strong>, e cada página pode ser
+      conectada a um "slot" diferente.</p>
+
+      <h3>Mapa de Memória Padrão</h3>
+      <pre>
+Endereço    | Página | Conteúdo
+------------|--------|---------------------------
+0000-3FFF   |   0    | ROM (BIOS + MSX-BASIC)
+4000-7FFF   |   1    | ROM expandida / Cartucho
+8000-BFFF   |   2    | RAM do cartucho
+C000-FFFF   |   3    | RAM principal (64KB)</pre>
+
+      <h3>Sistema de Slots</h3>
+      <p>O MSX tem um sistema de <strong>slots</strong> que permite trocar o conteúdo de cada página.
+      O registrador de slot primário fica na porta I/O 0xA8.</p>
+      <pre>
+// Porta 0xA8 — seleção de slot primário
+// bits 7-6: slot da página 3 (C000-FFFF)
+// bits 5-4: slot da página 2 (8000-BFFF)
+// bits 3-2: slot da página 1 (4000-7FFF)
+// bits 1-0: slot da página 0 (0000-3FFF)
+
+readMemory(address) {
+    let page = address >> 14;           // divide por 16384
+    let slot = this.primarySlot[page];  // qual slot está ativo?
+    return this.slots[slot][address];   // lê daquele slot
+}</pre>
+
+      <h3>Implementação em JavaScript</h3>
+      <pre>
+class Memory {
+    constructor() {
+        // Cada slot tem 64KB (mas apenas parte é usada)
+        this.slots = [
+            new Uint8Array(0x10000),  // Slot 0: BIOS
+            new Uint8Array(0x10000),  // Slot 1: Cartucho
+            new Uint8Array(0x10000),  // Slot 2: expansão
+            new Uint8Array(0x10000),  // Slot 3: RAM principal
+        ];
+        // Seleção padrão: BIOS na pag0, RAM na pag3
+        this.primarySlot = [0, 0, 0, 3];
+    }
+}</pre>
+    </div>
+
+    <!-- ── Aba: VDP ── -->
+    <div class="docs-content" id="tab-vdp">
+      <h2>VDP — Video Display Processor (TMS9918)</h2>
+      <p>O <strong>TMS9918</strong> da Texas Instruments é responsável por gerar toda a imagem do MSX.
+      Ele tem <strong>16KB de VRAM</strong> (memória de vídeo separada da RAM principal) e 4 modos de exibição.</p>
+
+      <h3>Modos de Vídeo</h3>
+      <table>
+        <tr><th>Modo</th><th>Resolução</th><th>Cores</th><th>Uso</th></tr>
+        <tr><td>Modo 0 (Text)</td><td>40×24 chars</td><td>2</td><td>Texto simples</td></tr>
+        <tr><td>Modo 1 (Gráfico I)</td><td>256×192 px</td><td>16 (por bloco)</td><td>Jogos simples</td></tr>
+        <tr><td>Modo 2 (Gráfico II)</td><td>256×192 px</td><td>16 (por linha)</td><td>Jogos avançados</td></tr>
+        <tr><td>Modo 3 (Multicolor)</td><td>64×48 blocos</td><td>16</td><td>Gráficos coloridos</td></tr>
+      </table>
+
+      <h3>Acesso ao VDP via portas I/O</h3>
+      <pre>
+// Porta 0x98: Leitura/Escrita de dados na VRAM
+// Porta 0x99: Leitura de status / Escrita de endereço+registro
+
+// Para escrever na VRAM:
+// 1. Enviar byte baixo do endereço para porta 0x99
+// 2. Enviar byte alto + flag 0x40 para porta 0x99
+// 3. Escrever dados na porta 0x98
+
+// Registradores VDP (R0 a R7):
+// R0: modo de vídeo (bits M1, M2)
+// R1: ativa display, sprites, interrupção
+// R2: endereço da tabela de nomes na VRAM (× 0x400)
+// R3: endereço da tabela de cores (× 0x40)
+// R4: endereço dos padrões de caracteres (× 0x800)
+// R5: endereço da tabela de atributos de sprites (× 0x80)
+// R6: endereço dos padrões de sprites (× 0x800)
+// R7: cor do fundo e da borda</pre>
+
+      <h3>Paleta de 16 Cores do TMS9918</h3>
+      <pre>
+const TMS9918_PALETTE = [
+    '#000000',  // 0: Transparente/Preto
+    '#000000',  // 1: Preto
+    '#3EB849',  // 2: Verde médio
+    '#74D07D',  // 3: Verde claro
+    '#5955E0',  // 4: Azul escuro
+    '#8076F1',  // 5: Azul claro
+    '#B95E51',  // 6: Vermelho escuro
+    '#65DBEF',  // 7: Ciano
+    '#DB6559',  // 8: Vermelho médio
+    '#FF897D',  // 9: Vermelho claro
+    '#CCC35E',  // 10: Amarelo escuro
+    '#DED087',  // 11: Amarelo claro
+    '#3AA241',  // 12: Verde escuro
+    '#B766B5',  // 13: Magenta
+    '#CCCCCC',  // 14: Cinza
+    '#FFFFFF',  // 15: Branco
+];</pre>
+
+      <h3>Sprites no TMS9918</h3>
+      <p>O VDP suporta até <strong>32 sprites</strong> de 8×8 ou 16×16 pixels.
+      Cada sprite tem posição X, Y, padrão e cor. Até <strong>4 sprites podem aparecer na mesma linha</strong>.</p>
+    </div>
+
+    <!-- ── Aba: PSG ── -->
+    <div class="docs-content" id="tab-psg">
+      <h2>PSG — Programmable Sound Generator (AY-3-8910)</h2>
+      <p>O <strong>AY-3-8910</strong> gera sons usando <strong>3 canais de onda quadrada</strong> (A, B, C)
+      mais um <strong>canal de ruído</strong> e um <strong>gerador de envelope</strong>.</p>
+
+      <h3>Como funciona o som digital?</h3>
+      <p>A <strong>Web Audio API</strong> do navegador nos permite criar osciladores digitais que imitam
+      os circuitos analógicos do chip AY-3-8910:</p>
+      <pre>
+class PSG {
+    constructor() {
+        // Criamos o contexto de áudio do navegador
+        this.audioCtx = new AudioContext();
+
+        // 3 osciladores de onda quadrada (um por canal)
+        this.channels = [0,1,2].map(() => {
+            let osc = this.audioCtx.createOscillator();
+            osc.type = 'square';  // onda quadrada = som retrô!
+            osc.start();
+            return osc;
+        });
+    }
+}</pre>
+
+      <h3>Registradores do AY-3-8910</h3>
+      <table>
+        <tr><th>Reg</th><th>Função</th></tr>
+        <tr><td>R0, R1</td><td>Período do tom do Canal A (12 bits)</td></tr>
+        <tr><td>R2, R3</td><td>Período do tom do Canal B</td></tr>
+        <tr><td>R4, R5</td><td>Período do tom do Canal C</td></tr>
+        <tr><td>R6</td><td>Período do ruído (5 bits)</td></tr>
+        <tr><td>R7</td><td>Mixer (habilita tom/ruído por canal)</td></tr>
+        <tr><td>R8, R9, R10</td><td>Volume/Amplitude dos canais A, B, C</td></tr>
+        <tr><td>R11, R12</td><td>Período do envelope</td></tr>
+        <tr><td>R13</td><td>Forma do envelope</td></tr>
+      </table>
+
+      <h3>Conversão de período para frequência</h3>
+      <pre>
+// O chip usa "período" (número de ciclos) para definir a nota.
+// Fórmula: frequência = clock / (16 × período)
+// clock do PSG no MSX = 1.7897725 MHz
+
+updateFrequency(channel, period) {
+    if (period > 0) {
+        let freq = 1789772.5 / (16 * period);
+        this.oscillators[channel].frequency.value = freq;
+    }
+}</pre>
+    </div>
+
+    <!-- ── Aba: I/O ── -->
+    <div class="docs-content" id="tab-io">
+      <h2>Sistema de I/O — Entrada e Saída</h2>
+      <p>O Z80 tem um barramento de I/O separado do barramento de memória.
+      As instruções <strong>IN A,(n)</strong> e <strong>OUT (n),A</strong> lêem e escrevem em dispositivos.</p>
+
+      <h3>Mapa de Portas do MSX</h3>
+      <table>
+        <tr><th>Porta(s)</th><th>Dispositivo</th><th>Função</th></tr>
+        <tr><td>0x98</td><td>VDP</td><td>Dados VRAM (leitura/escrita)</td></tr>
+        <tr><td>0x99</td><td>VDP</td><td>Status / Configuração de endereço e registros</td></tr>
+        <tr><td>0xA0</td><td>PSG</td><td>Seleção de registrador</td></tr>
+        <tr><td>0xA1</td><td>PSG</td><td>Escrita de dado no registrador</td></tr>
+        <tr><td>0xA2</td><td>PSG</td><td>Leitura de dado do registrador</td></tr>
+        <tr><td>0xA8</td><td>PPI</td><td>Seleção de slot primário</td></tr>
+        <tr><td>0xA9</td><td>PPI</td><td>Matriz de teclado (leitura)</td></tr>
+        <tr><td>0xAA</td><td>PPI</td><td>Seleção de linha do teclado</td></tr>
+        <tr><td>0xAB</td><td>PPI</td><td>Subslot register</td></tr>
+      </table>
+
+      <h3>Teclado MSX — Matriz 8×11</h3>
+      <p>O teclado MSX é organizado como uma <strong>matriz de 11 linhas × 8 colunas</strong>.
+      Para ler uma tecla, a CPU seleciona a linha via porta 0xAA e lê os 8 bits de colunas via 0xA9.</p>
+      <pre>
+// Para verificar se a tecla ESPAÇO está pressionada:
+// Espaço está na linha 8, coluna 0
+
+// 1. Selecionar linha 8
+io.write(0xAA, 8);
+
+// 2. Ler a linha
+let row = io.read(0xA9);
+
+// 3. Verificar bit 0 (bit 0 = coluna 0)
+let spacePressed = !(row & 0x01);  // 0 = pressionado!</pre>
+    </div>
+
+    <!-- ── Aba: BIOS ── -->
+    <div class="docs-content" id="tab-bios">
+      <h2>BIOS e ROMs do MSX</h2>
+      <p>A <strong>BIOS</strong> (Basic Input/Output System) é um programa gravado em ROM que inicializa
+      o hardware e fornece rotinas básicas para os programas. No MSX, a BIOS contém também o
+      interpretador <strong>MSX-BASIC</strong>.</p>
+
+      <h3>Inicialização (Boot)</h3>
+      <p>Ao ligar, o Z80 começa a executar a partir do endereço <strong>0x0000</strong>
+      (que aponta para a ROM/BIOS):</p>
+      <pre>
+Endereço 0x0000: Início da BIOS
+  ↓
+Inicializar registradores internos
+  ↓
+Testar e inicializar RAM
+  ↓
+Inicializar VDP (modo texto ou gráfico)
+  ↓
+Buscar por cartuchos nos slots 1 e 2
+  ↓
+Se encontrou cartucho: executar jogo
+Se não encontrou: iniciar MSX-BASIC</pre>
+
+      <h3>Rotinas da BIOS (Endereços importantes)</h3>
+      <table>
+        <tr><th>Endereço</th><th>Rotina</th><th>Função</th></tr>
+        <tr><td>0x0000</td><td>CHKRAM</td><td>Inicialização e teste de RAM</td></tr>
+        <tr><td>0x0006</td><td>RDSLT</td><td>Lê byte de slot específico</td></tr>
+        <tr><td>0x000C</td><td>LDIRMV</td><td>Transfere dados para VRAM</td></tr>
+        <tr><td>0x0010</td><td>RSLREG</td><td>Lê registrador de slot</td></tr>
+        <tr><td>0x0038</td><td>INTR</td><td>Rotina de interrupção (VBLANK)</td></tr>
+        <tr><td>0x006C</td><td>KEYINT</td><td>Interrupção do teclado</td></tr>
+        <tr><td>0x009C</td><td>INITIO</td><td>Inicializa dispositivos I/O</td></tr>
+        <tr><td>0x00C6</td><td>CHGET</td><td>Lê um caractere do teclado</td></tr>
+        <tr><td>0x00C9</td><td>CHPUT</td><td>Imprime um caractere na tela</td></tr>
+      </table>
+
+      <h3>Como carregar uma ROM de jogo</h3>
+      <p>Cartuchos MSX geralmente têm um <strong>header</strong> nos primeiros bytes:</p>
+      <pre>
+Offset  | Valor  | Significado
+--------|--------|---------------------------
+0x0000  | 0x41   | 'A' — identificador MSX
+0x0001  | 0x42   | 'B' — identificador MSX
+0x0002-3| addr   | Endereço de início (INIT)
+0x0004-5| addr   | Endereço de execução (MAIN)
+0x0006-7| addr   | Endereço do handler de device</pre>
+
+      <div class="note">
+        📁 <strong>Para usar com ROMs reais:</strong> Use o botão "Carregar ROM" para abrir um arquivo .rom.
+        O emulador detectará automaticamente se é um cartucho MSX pelo header 'AB'.
+      </div>
+    </div>
+
+    <!-- ── Aba: Código Fonte ── -->
+    <div class="docs-content" id="tab-code">
+      <h2>Estrutura do Código Fonte</h2>
+      <p>Todo o emulador está neste arquivo HTML único, organizado em classes JavaScript.
+      Abaixo está um resumo comentado de cada parte:</p>
+      <pre>
+class Memory          → Gerencia os 64KB de RAM + slots ROM
+class Z80CPU          → Emula a CPU Z80 (fetch/decode/execute)
+class VDP             → Emula o TMS9918 (VRAM + renderização)
+class PSG             → Emula o AY-3-8910 (Web Audio API)
+class IOMapper        → Roteia portas IN/OUT para dispositivos
+class MSXKeyboard     → Converte teclas do PC para matriz MSX
+class Emulator        → Loop principal, coordena tudo</pre>
+
+      <h3>Fluxo de uma instrução Z80</h3>
+      <pre>
+// 1. CPU lê opcode na posição PC
+let opcode = memory.read(PC++);
+
+// 2. Switch/case decodifica o opcode
+switch(opcode) {
+
+    case 0x00:  // NOP — não faz nada
+        cycles += 4;
+        break;
+
+    case 0x3E:  // LD A, n — carrega imediato em A
+        A = memory.read(PC++);
+        cycles += 7;
+        break;
+
+    case 0x06:  // LD B, n
+        B = memory.read(PC++);
+        cycles += 7;
+        break;
+
+    case 0x80:  // ADD A, B — soma B em A
+        let result = A + B;
+        F = computeFlags(A, B, result);
+        A = result & 0xFF;
+        cycles += 4;
+        break;
+}
+
+// 3. Verifica interrupções pendentes
+checkInterrupts();</pre>
+
+      <h3>Como estudar este código</h3>
+      <p>Recomendamos a seguinte ordem de estudo:</p>
+      <table>
+        <tr><th>#</th><th>Classe</th><th>O que aprender</th></tr>
+        <tr><td>1</td><td>Memory</td><td>Arrays tipados (Uint8Array), slots, bancos</td></tr>
+        <tr><td>2</td><td>Z80CPU</td><td>Operações bit a bit, fetch/decode/execute</td></tr>
+        <tr><td>3</td><td>VDP</td><td>Canvas API, ImageData, paletas de cor</td></tr>
+        <tr><td>4</td><td>PSG</td><td>Web Audio API, osciladores, frequências</td></tr>
+        <tr><td>5</td><td>IOMapper</td><td>Callbacks, padrão de portas</td></tr>
+        <tr><td>6</td><td>Emulator</td><td>requestAnimationFrame, timing, threads</td></tr>
+      </table>
+    </div>
+
+  </div><!-- /docs-section -->
+
+  <!-- ═══ PAINEL DEBUG / EXPORT PARA IA ═══ -->
+  <div class="panel" id="debug-panel">
+    <div class="panel-title" onclick="dbgToggle()">
+      <span class="dot"></span>🔬 Debug &amp; Export para IA
+      <span class="debug-toggle" id="dbg-tog-lbl">▼ expandir</span>
+    </div>
+    <div id="dbg-body" style="display:none">
+      <div class="debug-toolbar">
+        <button class="btn" id="btn-dbg-start" onclick="dbgStart()">⏺ Capturar</button>
+        <button class="btn" id="btn-dbg-stop"  onclick="dbgStop()" style="display:none">⏹ Parar</button>
+        <button class="btn" onclick="dbgClear()">🗑 Limpar</button>
+        <button class="btn" onclick="dbgCopy()">📋 Copiar para IA</button>
+        <button class="btn" onclick="dbgDownload()">💾 Download</button>
+        <label>Linhas:
+          <select id="dbg-maxlines">
+            <option value="100">100</option>
+            <option value="300">300</option>
+            <option value="500" selected>500</option>
+            <option value="1000">1000</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="dbg-chk-io"  checked> I/O</label>
+        <label><input type="checkbox" id="dbg-chk-int" checked> INT</label>
+        <label><input type="checkbox" id="dbg-chk-vdp" checked> VDP</label>
+        <label><input type="checkbox" id="dbg-chk-unk" checked> UNK</label>
+        <span id="debug-status">pronto</span>
+      </div>
+      <div class="debug-body">
+        <div id="debug-trace"></div>
+        <div id="debug-export">— pressione ⏺ Capturar para iniciar —</div>
+      </div>
+      <div class="debug-stats">
+        <div class="ds"><span class="ds-lbl">Instruções</span><span class="ds-val" id="dsi">0</span></div>
+        <div class="ds"><span class="ds-lbl">Desconhecidos</span><span class="ds-val" id="dsu" style="color:var(--red)">0</span></div>
+        <div class="ds"><span class="ds-lbl">Interrupções</span><span class="ds-val" id="dsint">0</span></div>
+        <div class="ds"><span class="ds-lbl">VDP writes</span><span class="ds-val" id="dsvdp">0</span></div>
+        <div class="ds"><span class="ds-lbl">I/O events</span><span class="ds-val" id="dsio">0</span></div>
+        <div class="ds"><span class="ds-lbl">PC atual</span><span class="ds-val" id="dspc">----</span></div>
+        <div class="ds"><span class="ds-lbl">Modo VDP</span><span class="ds-val" id="dsvmode">-</span></div>
+        <div class="ds"><span class="ds-lbl">Frames</span><span class="ds-val" id="dsfr">0</span></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main-layout -->
+
+<footer>
+  Emulador MSX 1.0 Educacional · JavaScript Puro · Desenvolvido para fins didáticos
+  · Z80 + TMS9918 VDP + AY-3-8910 PSG
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT — CÓDIGO DO EMULADOR
+     Todo o código está comentado para facilitar o aprendizado.
+═══════════════════════════════════════════════════════════════════════ -->
+
+  <!-- Módulos do emulador (ordem importa) -->
+  <script src="js/memory.js"></script>
+  <script src="js/z80.js"></script>
+  <script src="js/vdp.js"></script>
+  <script src="js/psg.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/emulator.js"></script>
+</body>
+</html>

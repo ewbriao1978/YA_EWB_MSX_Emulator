@@ -1,0 +1,568 @@
+  /* =====================================================================
+     ESTILOS GERAIS — tema retrô-terminal dos anos 80
+     ===================================================================== */
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Press+Start+2P&family=Rajdhani:wght@300;500;700&display=swap');
+
+  :root {
+    --bg:        #0a0e0f;
+    --panel:     #0f1618;
+    --border:    #1e3a3f;
+    --accent:    #00e5ff;
+    --accent2:   #ff6b35;
+    --green:     #39ff14;
+    --yellow:    #ffe600;
+    --red:       #ff2d55;
+    --text:      #c8e6ea;
+    --text-dim:  #4a7a82;
+    --glow:      0 0 8px #00e5ff88;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  /* ── Cabeçalho ───────────────────────────────────────────────── */
+  header {
+    width: 100%;
+    background: linear-gradient(90deg, #020a0c, #0f2a30, #020a0c);
+    border-bottom: 2px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  header .logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 18px;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 2px;
+  }
+
+  header .subtitle {
+    color: var(--text-dim);
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  header .badge {
+    margin-left: auto;
+    background: #0f2a30;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 4px 12px;
+    font-size: 10px;
+    border-radius: 2px;
+  }
+
+  /* ── Layout principal ────────────────────────────────────────── */
+  .main-layout {
+    width: 100%;
+    max-width: 1400px;
+    padding: 24px 16px;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 20px;
+  }
+
+  /* ── Painéis genéricos ───────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .panel-title {
+    background: #0d2428;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    font-size: 10px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: var(--glow);
+    animation: blink 1.4s infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+  /* ── Tela do MSX ─────────────────────────────────────────────── */
+  .screen-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .screen-container {
+    position: relative;
+    background: #000;
+    border: 3px solid #1a3a40;
+    box-shadow: 0 0 40px #00e5ff22, inset 0 0 60px #00000088;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  /* Efeito CRT scanlines */
+  .screen-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.18) 2px,
+      rgba(0,0,0,0.18) 4px
+    );
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Brilho CRT nas bordas */
+  .screen-container::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, #000000aa 100%);
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  canvas#screen {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* ── Toolbar da tela ─────────────────────────────────────────── */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    background: #0d2428;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all .15s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn:hover { background: #1a3a40; border-color: var(--accent); color: var(--accent); box-shadow: var(--glow); }
+  .btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .btn.danger { border-color: var(--red); color: var(--red); }
+  .btn.danger:hover { background: var(--red); color: #fff; }
+
+  #rom-input { display: none; }
+  #cart-input { display: none; }
+
+  .btn.cart {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+  .btn.cart:hover {
+    background: var(--accent2);
+    color: #000;
+    box-shadow: 0 0 8px var(--accent2);
+  }
+  .btn.cart.loaded {
+    background: var(--accent2);
+    color: #000;
+    border-color: var(--accent2);
+  }
+
+  .cart-status {
+    font-size: 10px;
+    color: var(--accent2);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin-left: 4px;
+  }
+  .cart-status.visible { display: flex; }
+  .cart-status .cart-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2);
+    animation: blink 1s infinite;
+  }
+
+  .status-bar {
+    display: flex;
+    gap: 16px;
+    font-size: 10px;
+    color: var(--text-dim);
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .status-bar span { color: var(--green); }
+
+  /* ── Coluna direita ──────────────────────────────────────────── */
+  .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── Registradores da CPU ────────────────────────────────────── */
+  .reg-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .reg-item {
+    background: #071214;
+    border: 1px solid #112830;
+    border-radius: 2px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .reg-item .reg-name {
+    font-size: 8px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+
+  .reg-item .reg-val {
+    font-size: 13px;
+    color: var(--yellow);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .reg-item .reg-val.changed {
+    color: var(--accent2);
+    text-shadow: 0 0 6px var(--accent2);
+  }
+
+  /* ── Log de instruções ───────────────────────────────────────── */
+  #disassembly {
+    padding: 10px;
+    height: 220px;
+    overflow-y: auto;
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--text-dim);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  #disassembly .instr-current {
+    color: var(--accent);
+    background: #0d2428;
+    padding: 0 4px;
+    border-left: 2px solid var(--accent);
+    display: block;
+  }
+
+  #disassembly .instr-past {
+    color: #2a5860;
+    display: block;
+  }
+
+  /* ── Memória ─────────────────────────────────────────────────── */
+  #memory-view {
+    padding: 10px;
+    height: 180px;
+    overflow-y: auto;
+    font-size: 10px;
+    line-height: 1.7;
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text-dim);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    white-space: pre;
+  }
+
+  .mem-row .addr   { color: var(--text-dim); }
+  .mem-row .bytes  { color: var(--text); margin: 0 8px; }
+  .mem-row .ascii  { color: var(--accent2); }
+
+  /* ── Console / log ───────────────────────────────────────────── */
+  #console-log {
+    padding: 10px;
+    height: 150px;
+    overflow-y: auto;
+    font-size: 11px;
+    line-height: 1.6;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .log-info  { color: var(--text-dim); }
+  .log-ok    { color: var(--green); }
+  .log-warn  { color: var(--yellow); }
+  .log-error { color: var(--red); }
+  .log-cpu   { color: var(--accent); }
+
+  /* ── Teclado virtual ─────────────────────────────────────────── */
+  .keyboard-section { padding: 12px; }
+
+  .kb-row {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 4px;
+    justify-content: center;
+  }
+
+  .key {
+    background: #0d2428;
+    border: 1px solid #1e3a3f;
+    border-bottom: 3px solid #0a1e22;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    min-width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all .08s;
+    user-select: none;
+    padding: 0 4px;
+  }
+
+  .key:hover { background: #1a3a40; border-color: var(--accent); }
+  .key.pressed, .key:active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    border-bottom-width: 1px;
+    transform: translateY(2px);
+  }
+
+  .key.wide  { min-width: 48px; }
+  .key.wider { min-width: 70px; }
+  .key.space { min-width: 140px; }
+
+  /* ── Visualizador de VDP / VRAM ─────────────────────────────── */
+  .vdp-section { padding: 12px; display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .vdp-info { font-size: 10px; line-height: 2; }
+  .vdp-info .label { color: var(--text-dim); }
+  .vdp-info .val { color: var(--yellow); }
+
+  /* ── Seção de explicação pedagógica ─────────────────────────── */
+  .docs-section {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+
+  .docs-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .docs-tab {
+    padding: 8px 16px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    color: var(--text-dim);
+    border: 1px solid transparent;
+    border-bottom: none;
+    white-space: nowrap;
+    transition: all .15s;
+    background: transparent;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .docs-tab:hover { color: var(--text); }
+  .docs-tab.active {
+    color: var(--accent);
+    background: var(--panel);
+    border-color: var(--border);
+    border-bottom-color: var(--panel);
+  }
+
+  .docs-content {
+    padding: 20px;
+    display: none;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text);
+  }
+
+  .docs-content.active { display: block; }
+
+  .docs-content h2 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+
+  .docs-content h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--yellow);
+    margin: 20px 0 8px;
+  }
+
+  .docs-content p { margin-bottom: 12px; color: var(--text-dim); }
+  .docs-content p strong { color: var(--text); }
+
+  .docs-content pre {
+    background: #040c0e;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    font-size: 12px;
+    line-height: 1.7;
+    overflow-x: auto;
+    border-radius: 2px;
+    margin: 12px 0;
+    color: var(--green);
+  }
+
+  .docs-content .note {
+    background: #0d2428;
+    border-left: 3px solid var(--accent2);
+    padding: 10px 14px;
+    border-radius: 0 2px 2px 0;
+    margin: 12px 0;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .docs-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin: 12px 0;
+  }
+
+  .docs-content th {
+    background: #0d2428;
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    text-align: left;
+    color: var(--accent);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .docs-content td {
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .docs-content td:first-child { color: var(--yellow); }
+
+  /* ── Footer ──────────────────────────────────────────────────── */
+  footer {
+    width: 100%;
+    border-top: 1px solid var(--border);
+    padding: 12px 32px;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 32px;
+  }
+
+  /* ── Scrollbar geral ─────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Responsivo ──────────────────────────────────────────────── */
+  @media(max-width:900px){
+    .main-layout { grid-template-columns: 1fr; }
+    .docs-section { grid-column: 1; }
+  }
+
+  /* ── Controle de velocidade ─────────────────────────────────── */
+  .speed-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; background: #060e10;
+    border-top: 1px solid var(--border); font-size: 10px; flex-wrap: wrap;
+  }
+  .speed-row label { color: var(--text-dim); white-space: nowrap; }
+  .speed-row input[type=range] { flex: 1; min-width: 80px; accent-color: var(--accent); cursor: pointer; }
+  .speed-row .spd-val { color: var(--accent); min-width: 48px; font-size: 12px; font-weight: bold; }
+  .speed-row .btn { font-size: 9px; padding: 3px 8px; }
+
+  /* ── Painel Debug / Export para IA ──────────────────────────── */
+  #debug-panel { grid-column: 1 / -1; }
+  #debug-panel .panel-title { cursor: pointer; user-select: none; display: flex; align-items: center; }
+  #debug-panel .panel-title:hover { background: #112830; }
+  .debug-toggle { margin-left: auto; font-size: 9px; color: var(--text-dim); }
+  .debug-toolbar {
+    display: flex; gap: 8px; padding: 10px 14px;
+    border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;
+  }
+  .debug-toolbar select {
+    background: #0d2428; border: 1px solid var(--border); color: var(--text);
+    font-size: 10px; padding: 2px 4px; font-family: inherit;
+  }
+  .debug-toolbar label { font-size: 10px; color: var(--text-dim); display: flex; align-items: center; gap: 4px; }
+  #debug-status { margin-left: auto; font-size: 10px; color: var(--green); }
+  .debug-body { display: flex; min-height: 220px; }
+  #debug-trace {
+    flex: 1; padding: 8px 10px; overflow-y: auto; font-size: 10px;
+    line-height: 1.7; font-family: 'Share Tech Mono', monospace;
+    color: var(--text-dim); border-right: 1px solid var(--border);
+    max-height: 260px; scrollbar-width: thin;
+  }
+  .tr-exec { display: block; color: var(--text-dim); }
+  .tr-unk  { display: block; color: var(--red); font-weight: bold; }
+  .tr-io   { display: block; color: var(--accent); }
+  .tr-int  { display: block; color: var(--accent2); font-weight: bold; }
+  .tr-vdp  { display: block; color: var(--green); }
+  .tr-halt { display: block; color: var(--yellow); }
+  #debug-export {
+    width: 330px; padding: 8px 10px; overflow-y: auto; font-size: 9px;
+    line-height: 1.5; font-family: 'Share Tech Mono', monospace;
+    color: #3a6070; white-space: pre-wrap; word-break: break-all;
+    max-height: 260px; scrollbar-width: thin;
+  }
+  .debug-stats {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+    padding: 8px 14px; border-top: 1px solid var(--border);
+  }
+  .ds { background: #060e10; border: 1px solid #0e2428; border-radius: 2px; padding: 4px 6px; }
+  .ds-lbl { display: block; font-size: 7px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 2px; }
+  .ds-val { color: var(--yellow); font-size: 11px; }
