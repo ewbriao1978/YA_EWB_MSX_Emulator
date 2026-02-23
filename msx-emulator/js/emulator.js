@@ -82,6 +82,15 @@ class Emulator {
         if (this.cpu.checkInterrupt(this.vdp.interruptPending)) {
           this.vdp.interruptPending = false;
         }
+        // Incrementa JIFFY counter na RAM (0xFC9E-0xFC9F)
+        // O ISR da BIOS real faz isso, mas no modo híbrido (BIOS+cartucho)
+        // o emulador garante que o contador avance mesmo se o ISR não rodar.
+        const jiffyLo = this.memory.slots[3][0xFC9E - 0xC000];
+        const jiffyHi = this.memory.slots[3][0xFC9F - 0xC000];
+        let jiffy = (jiffyHi << 8) | jiffyLo;
+        jiffy = (jiffy + 1) & 0xFFFF;
+        this.memory.slots[3][0xFC9E - 0xC000] = jiffy & 0xFF;
+        this.memory.slots[3][0xFC9F - 0xC000] = (jiffy >> 8) & 0xFF;
       }
     }
 
@@ -200,6 +209,7 @@ class Emulator {
       // Habilita interrupções
       this.cpu.IFF1 = this.cpu.IFF2 = true;
       this.cpu.PC = entry;
+      initBiosRam(this.memory);
 
     } else if (data.length <= 0x8000 && data[0] !== 0) {
       // Pode ser uma BIOS de 32KB — carrega no slot 0
@@ -255,6 +265,7 @@ class Emulator {
       this.cpu.SP  = 0xF380;
       this.cpu.interruptMode = 1;
       this.cpu.IFF1 = this.cpu.IFF2 = true;
+      initBiosRam(this.memory);
 
     } else {
       // Sem header AB — tenta como cartucho em 0x4000
@@ -767,6 +778,64 @@ function generateBasicFont() {
 }
 
 /* =======================================================================
+   BIOS RAM — inicializa variáveis de sistema que a BIOS real configura
+   durante o boot. Sem elas, jogos que chamam rotinas BIOS ficam presos.
+
+   Referência: MSX System Variable Map (0xF380-0xFFFF)
+======================================================================= */
+function initBiosRam(memory) {
+  const ram = memory.slots[3];  // RAM está no slot 3
+
+  // ── Hooks do VBLANK (chamados pelo ISR da BIOS em 0x0038) ────────
+  // A BIOS real chama CALL 0xFD9A a cada VBLANK.
+  // Se esse endereço contiver zeros (NOP), o CPU avança para código
+  // aleatório. Preenchemos com RET (0xC9) para retorno seguro.
+  ram[0xFD9A - 0xC000] = 0xC9;  // HTIMI hook  — retorna imediatamente
+  ram[0xFD9F - 0xC000] = 0xC9;  // HTIMI2 hook
+  ram[0xFDA4 - 0xC000] = 0xC9;  // HTIMB hook (timer B)
+  ram[0xFB21 - 0xC000] = 0xC9;  // KEYI hook
+  ram[0xFC5A - 0xC000] = 0xC9;  // TIMI hook
+
+  // ── Ponteiros do buffer de teclado ───────────────────────────────
+  // PUTPNT==GETPNT → buffer vazio (nenhuma tecla pendente)
+  ram[0xF3F8 - 0xC000] = 0xF5; ram[0xF3F9 - 0xC000] = 0xF3; // PUTPNT = 0xF3F5
+  ram[0xF3FA - 0xC000] = 0xF5; ram[0xF3FB - 0xC000] = 0xF3; // GETPNT = 0xF3F5
+
+  // ── JIFFY counter (0xFC9E-0xFC9F) ────────────────────────────────
+  // Contador de 16 bits incrementado a cada VBLANK pelo ISR da BIOS.
+  // Jogos usam para timing: "aguarda N ticks" → poll JIFFY.
+  // O emulador incrementa este valor em mainLoop() a cada VBLANK.
+  ram[0xFC9E - 0xC000] = 0x00;
+  ram[0xFC9F - 0xC000] = 0x00;
+
+  // ── Shadows dos registradores VDP (RG0SAV..RG7SAV @ 0xFF20-0xFF27) ─
+  // A BIOS mantém cópias dos regs VDP aqui — o TMS9918 não permite
+  // leitura de registradores, então jogos leem estes shadows.
+  ram[0xFF20 - 0xC000] = 0x00;  // R0
+  ram[0xFF21 - 0xC000] = 0xE0;  // R1 — display ON, IE1=1
+  ram[0xFF22 - 0xC000] = 0x06;  // R2 — name table @ 0x1800
+  ram[0xFF23 - 0xC000] = 0xFF;  // R3
+  ram[0xFF24 - 0xC000] = 0x03;  // R4
+  ram[0xFF25 - 0xC000] = 0x36;  // R5
+  ram[0xFF26 - 0xC000] = 0x07;  // R6
+  ram[0xFF27 - 0xC000] = 0x01;  // R7
+
+  // ── Outras flags de sistema ───────────────────────────────────────
+  ram[0xF3DB - 0xC000] = 0x00;  // CLIKSW — click do teclado desabilitado
+  ram[0xFCAF - 0xC000] = 0x01;  // SCRMOD — modo de vídeo 1 (Graphics I)
+  ram[0xF3AE - 0xC000] = 0x00;  // BASROM = 0
+  ram[0xFCAB - 0xC000] = 0x00;  // RAWPRT = 0
+
+  // ── Mapeamento de slots (SLTTBL @ 0xFCC1-0xFCC4) ─────────────────
+  ram[0xFCC1 - 0xC000] = 0x00;  // page 0 = slot 0 (BIOS)
+  ram[0xFCC2 - 0xC000] = 0x01;  // page 1 = slot 1 (cartucho)
+  ram[0xFCC3 - 0xC000] = 0x01;  // page 2 = slot 1 (cartucho)
+  ram[0xFCC4 - 0xC000] = 0x03;  // page 3 = slot 3 (RAM)
+
+  sysLog('BIOS RAM inicializada (JIFFY, hooks VDP, buffer teclado)', 'ok');
+}
+
+/* =======================================================================
    INTERFACE DO USUÁRIO — funções de atualização dos painéis de debug
 ======================================================================= */
 
@@ -1158,6 +1227,11 @@ function loadCartridgeROM(event) {
       emulator.cpu.IFF1 = emulator.cpu.IFF2 = true;  // interrupções habilitadas
       emulator.cpu.eiPending = false;
       emulator.cpu.interruptMode = 1;
+
+      // 7. Inicializar variáveis de sistema da BIOS na RAM (slot 3)
+      //    A BIOS real faz isso durante o boot. Sem estas variáveis,
+      //    jogos que chamam rotinas BIOS ficam presos em loops infinitos.
+      initBiosRam(emulator.memory);
 
       sysLog(`Slots: page0=BIOS, page1=ROM, page2=ROM, page3=RAM`, 'ok');
       sysLog(`Header: ${hasAB ? 'AB ✓' : 'sem AB'} INIT=${hex16(initPC)} MAIN=${hex16(mainPC)} → PC=${hex16(entry)}`, 'info');

@@ -100,25 +100,73 @@ class MSXKeyboard {
     this.selectedRow = 0;
 
     // Mapeamento: código de tecla JS → [linha, coluna] na matriz MSX
+    //
+    // Matriz MSX1 Internacional CORRETA (MSX Technical Handbook):
+    //
+    // Linha | bit7  bit6  bit5  bit4  bit3  bit2  bit1  bit0
+    // ------+------------------------------------------------
+    //   0   |  7     6     5     4     3     2     1     0
+    //   1   |  ;     ]     [     \     =     -     9     8
+    //   2   |  B     A     `     /     .     ,     '    ---
+    //   3   |  J     I     H     G     F     E     D     C
+    //   4   |  R     Q     P     O     N     M     L     K
+    //   5   |  Z     Y     X     W     V     U     T     S
+    //   6   | F5    F4    F3    F2    F1   ESC  (SEL)(STOP)
+    //   7   | RET   BS   TAB  CAPS  GRPH  CTRL  SHFT  SPC
+    //   8   | →     ↓     ↑     ←    DEL   INS  HOME  ---
+    //
+    // bit0 = coluna mais à direita (menos significativo)
+    // Tecla pressionada → bit = 0 (lógica negativa)
     this.keyMap = {
-      'Digit7': [0,0],   'Digit6': [0,1],    'Digit5': [0,2],    'Digit4': [0,3],
-      'Digit3': [0,4],   'Digit2': [0,5],     'Digit1': [0,6],    'Digit0': [0,7],
-      'Slash' : [1,0],   'Period': [1,1],    'Comma': [1,2],      'KeyM': [1,3],
-      'KeyN'  : [1,4],   'KeyB':  [1,5],     'KeyV': [1,6],       'KeyC': [1,7],
-      'Semicolon':[2,0], 'KeyL': [2,1],       'KeyK': [2,2],       'KeyJ': [2,3],
-      'KeyH'  : [2,4],   'KeyG':  [2,5],     'KeyF': [2,6],       'KeyD': [2,7],
-      'KeyP'  : [3,0],   'KeyO':  [3,1],     'KeyI': [3,2],       'KeyU': [3,3],
-      'KeyY'  : [3,4],   'KeyT':  [3,5],     'KeyR': [3,6],       'KeyE': [3,7],
-      'Quote' : [4,0],   'BracketRight':[4,1],'BracketLeft':[4,2],'KeyA': [4,6],
-      'Minus' : [5,0],   'Digit9':[5,1],     'Digit8':[5,2],      'Equal':[5,3],
-      'Backquote':[5,4], 'KeyQ':  [5,5],     'Tab':  [5,6],       'KeyZ': [5,7],
-      'KeyS'  : [6,0],   'KeyX':  [6,1],     'KeyW': [6,2],
-      'F5'    : [6,4],   'F4':    [6,5],     'F3':   [6,6],       'F2':   [6,7],
-      'F1'    : [7,0],   'Escape':[7,4],     'Backspace':[7,5],   'Enter':[7,7],
-      'ShiftLeft' :[8,1],'ShiftRight':[8,1], 'ControlLeft':[8,2],'ControlRight':[8,2],
-      'CapsLock'  :[8,3],'AltLeft':[8,5],    'AltRight':[8,5],    'Space':[8,0],
-      'ArrowDown' :[9,4],'ArrowUp':[9,5],    'ArrowRight':[9,6],  'ArrowLeft':[9,7],
-      'Delete'    :[9,3],'Home':   [9,2],
+      // ── Linha 0: dígitos 0–7 ─────────────────────────────────────
+      'Digit0': [0,0],  'Digit1': [0,1],  'Digit2': [0,2],  'Digit3': [0,3],
+      'Digit4': [0,4],  'Digit5': [0,5],  'Digit6': [0,6],  'Digit7': [0,7],
+
+      // ── Linha 1: dígitos 8–9 e sinais ────────────────────────────
+      'Digit8':       [1,0],  'Digit9':       [1,1],
+      'Minus':        [1,2],  'Equal':        [1,3],
+      'Backslash':    [1,4],
+      'BracketLeft':  [1,5],  'BracketRight': [1,6],
+      'Semicolon':    [1,7],
+
+      // ── Linha 2: sinais restantes + A, B ─────────────────────────
+      'Quote':     [2,1],  'Comma':  [2,2],
+      'Period':    [2,3],  'Slash':  [2,4],
+      'Backquote': [2,5],
+      'KeyA':      [2,6],  'KeyB':   [2,7],
+
+      // ── Linha 3: C–J ─────────────────────────────────────────────
+      'KeyC': [3,0],  'KeyD': [3,1],  'KeyE': [3,2],  'KeyF': [3,3],
+      'KeyG': [3,4],  'KeyH': [3,5],  'KeyI': [3,6],  'KeyJ': [3,7],
+
+      // ── Linha 4: K–R ─────────────────────────────────────────────
+      'KeyK': [4,0],  'KeyL': [4,1],  'KeyM': [4,2],  'KeyN': [4,3],
+      'KeyO': [4,4],  'KeyP': [4,5],  'KeyQ': [4,6],  'KeyR': [4,7],
+
+      // ── Linha 5: S–Z ─────────────────────────────────────────────
+      'KeyS': [5,0],  'KeyT': [5,1],  'KeyU': [5,2],  'KeyV': [5,3],
+      'KeyW': [5,4],  'KeyX': [5,5],  'KeyY': [5,6],  'KeyZ': [5,7],
+
+      // ── Linha 6: teclas de função e Escape ───────────────────────
+      'Escape': [6,2],
+      'F1':     [6,3],  'F2': [6,4],  'F3': [6,5],
+      'F4':     [6,6],  'F5': [6,7],
+
+      // ── Linha 7: teclas de controle ───────────────────────────────
+      'Space':        [7,0],
+      'ShiftLeft':    [7,1],  'ShiftRight':   [7,1],
+      'ControlLeft':  [7,2],  'ControlRight': [7,2],
+      'AltLeft':      [7,3],  'AltRight':     [7,3],  // GRAPH
+      'CapsLock':     [7,4],
+      'Tab':          [7,5],
+      'Backspace':    [7,6],
+      'Enter':        [7,7],
+
+      // ── Linha 8: navegação e setas ────────────────────────────────
+      'Home':       [8,1],  'Insert':     [8,2],
+      'Delete':     [8,3],
+      'ArrowLeft':  [8,4],  'ArrowUp':    [8,5],
+      'ArrowDown':  [8,6],  'ArrowRight': [8,7],
     };
 
     // Registra eventos de teclado no documento
